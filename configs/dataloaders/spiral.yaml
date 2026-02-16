@@ -1,0 +1,47 @@
+# Spiral dataset for JiT toy experiment
+observed_dim: 2
+max_angle: 3.0
+noise_std: 0.02
+source_std: 1.0
+
+# Time sampling
+time_sampling: uniform
+logit_mean: 0.0
+logit_std: 1.0
+
+train:
+  dataset:
+    _target_: dataloaders.spiral_dataset.SpiralDataset
+    length: 200000
+    observed_dim: ${dataloaders.observed_dim}
+
+    max_angle: ${dataloaders.max_angle}
+    noise_std: ${dataloaders.noise_std}
+    source_std: ${dataloaders.source_std}
+    seed: 69
+    time_sampling: ${dataloaders.time_sampling}
+    logit_mean: ${dataloaders.logit_mean}
+    logit_std: ${dataloaders.logit_std}
+  batch_size: 1024
+  shuffle: true
+  num_workers: 0
+  pin_memory: true
+  drop_last: false
+eval:
+  dataset:
+    _target_: dataloaders.spiral_dataset.SpiralDataset
+    length: 10000
+    observed_dim: ${dataloaders.observed_dim}
+
+    max_angle: ${dataloaders.max_angle}
+    noise_std: ${dataloaders.noise_std}
+    source_std: ${dataloaders.source_std}
+    seed: 420
+    time_sampling: ${dataloaders.time_sampling}
+    logit_mean: ${dataloaders.logit_mean}
+    logit_std: ${dataloaders.logit_std}
+  batch_size: 1024
+  shuffle: false
+  num_workers: 0
+  pin_memory: true
+  drop_last: false

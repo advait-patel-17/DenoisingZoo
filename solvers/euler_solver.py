@@ -38,7 +38,7 @@ class EulerSolver(BaseSolver):
         trajectory: list[torch.Tensor] = [x.clone()]  # include initial
         times = t_schedule.tolist()
 
-        for t in t_schedule:
+        for t in t_schedule[:-1]:
             # Compute velocity v(unified_input)
             t_tensor = torch.full((x.shape[0], 1), t, device=x.device, dtype=x.dtype)
             time_input = make_time_input(t_tensor)

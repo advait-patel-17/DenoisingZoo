@@ -1,3 +1,7 @@
+# Time sampling strategy: "uniform" (default) or "logit_normal"
+time_sampling: uniform
+logit_mean: 0.0
+logit_std: 1.0
 
 # Shared dataset parameters
 centroids:
@@ -14,6 +18,9 @@ train:
     source_std: 1.0
     target_std: 0.1
     seed: 69
+    time_sampling: ${dataloaders.time_sampling}
+    logit_mean: ${dataloaders.logit_mean}
+    logit_std: ${dataloaders.logit_std}
   batch_size: 1024
   shuffle: true
   num_workers: 0
@@ -27,6 +34,9 @@ eval:
     source_std: 1.0
     target_std: 0.1
     seed: 420
+    time_sampling: ${dataloaders.time_sampling}
+    logit_mean: ${dataloaders.logit_mean}
+    logit_std: ${dataloaders.logit_std}
   batch_size: 1024
   shuffle: false
   num_workers: 0

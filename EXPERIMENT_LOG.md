@@ -521,3 +521,30 @@ modal run scripts/modal_app.py::run_benchmark --script-name benchmark_meanflow_l
   graph breaks inside `MeanFlowLoss.forward`.
 - Check for cudagraph logs and a large drop between `first` and steady-state
   timings (first run includes compilation/capture).
+
+---
+
+## 2026-02-15: XPredMLP integration smoke test
+
+**Status:** COMPLETED
+
+Added new model config and class for x-prediction MLP:
+- `configs/model/xpred_mlp.yaml`
+- `models/flow_matching/mlp.py` (`XPredMLP`)
+
+Smoke run command:
+```bash
+UV_CACHE_DIR=/tmp/uv-cache ./.venv/bin/python launcher.py \
+  run_name=smoke_xpred model=xpred_mlp dataloaders=kmeans loss=mse epochs=1 \
+  device=cpu trackio.enabled=false \
+  dataloaders.train.dataset.length=256 dataloaders.eval.dataset.length=128 \
+  dataloaders.train.batch_size=64 dataloaders.eval.batch_size=64
+```
+
+Observed metrics:
+- Final train loss: `8280.885024`
+- Eval energy distance: `14.106945`
+
+Notes:
+- Run completed end-to-end (train, eval, checkpoint save).
+- This was a plumbing/shape smoke test only, not a quality benchmark.

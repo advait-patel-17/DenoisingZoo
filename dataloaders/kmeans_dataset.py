@@ -8,6 +8,7 @@ from dataloaders.base_dataloaders import (
     BaseItem,
     make_time_input,
     make_unified_flow_matching_input,
+    sample_time,
 )
 
 
@@ -25,12 +26,18 @@ class GaussianKMeansDataset(BaseDataset):
         source_std: float = 1.0,
         target_std: float = 0.1,
         seed: int = 69,
+        time_sampling: str = "uniform",
+        logit_mean: float = 0.0,
+        logit_std: float = 1.0,
     ) -> None:
         self._length = int(length)
         self._centroids = torch.tensor(centroids)
         self._source_std = float(source_std)
         self._target_std = float(target_std)
         self._rng = torch.Generator().manual_seed(seed)
+        self._time_sampling = time_sampling
+        self._logit_mean = logit_mean
+        self._logit_std = logit_std
 
         if self._centroids.ndim != 2:
             raise ValueError("centroids must be a 2D sequence with shape (k, dim)")
@@ -84,5 +91,10 @@ class GaussianKMeansDataset(BaseDataset):
         return sample
 
     def _generate_time(self) -> torch.Tensor:
-        t = torch.rand(1, generator=self._rng)
-        return t
+        return sample_time(
+            1,
+            strategy=self._time_sampling,
+            logit_mean=self._logit_mean,
+            logit_std=self._logit_std,
+            generator=self._rng,
+        )

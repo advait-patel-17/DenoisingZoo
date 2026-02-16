@@ -10,6 +10,34 @@ import torch
 from constants import TIME_CHANNELS_REQUIRED
 
 
+def sample_time(
+    n: int,
+    strategy: str = "uniform",
+    logit_mean: float = 0.0,
+    logit_std: float = 1.0,
+    generator: torch.Generator | None = None,
+) -> torch.Tensor:
+    """Sample timesteps for flow matching training.
+
+    Args:
+        n: Number of samples.
+        strategy: "uniform" or "logit_normal".
+        logit_mean: Mean of the normal distribution (logit_normal only).
+        logit_std: Std of the normal distribution (logit_normal only).
+        generator: Optional RNG for reproducibility.
+
+    Returns:
+        Tensor of shape (n,) with values in (0, 1).
+    """
+    if strategy == "uniform":
+        return torch.rand(n, generator=generator)
+    elif strategy == "logit_normal":
+        z = torch.randn(n, generator=generator) * logit_std + logit_mean
+        return torch.sigmoid(z).clamp(1e-5, 1 - 1e-5)
+    else:
+        raise ValueError(f"Unknown time sampling strategy: {strategy}")
+
+
 @dataclass
 class BaseItem:
     input: torch.Tensor

@@ -1,0 +1,13 @@
+# @package _global_
+defaults:
+  - override /model: mlp5
+  - override /loss: mse
+  - override /dataloaders: spiral
+
+model:
+  feature_dim: ${dataloaders.observed_dim}
+
+dataloaders:
+  time_sampling: logit_normal
+  logit_mean: 0.0
+  logit_std: 1.0

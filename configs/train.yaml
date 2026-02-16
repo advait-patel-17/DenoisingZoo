@@ -3,6 +3,7 @@ defaults:
   - dataloaders: kmeans
   - model: mlp
   - loss: mse
+  - optional experiment: null
   - _self_
 
 # Device and precision

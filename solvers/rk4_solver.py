@@ -35,7 +35,7 @@ class RK4Solver(BaseSolver):
         trajectory: list[torch.Tensor] = [x.clone()]
         times = t_schedule.tolist()
 
-        for t in t_schedule:
+        for t in t_schedule[:-1]:
             t0 = float(t)
             t1 = t0 + 0.5 * dt
             t2 = t0 + dt
