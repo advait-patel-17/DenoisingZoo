@@ -9,7 +9,7 @@ import torch
 
 from constants import TIME_CHANNELS_REQUIRED
 
-
+# consider adding some epsilon for max and min
 def sample_time(
     n: int,
     strategy: str = "uniform",

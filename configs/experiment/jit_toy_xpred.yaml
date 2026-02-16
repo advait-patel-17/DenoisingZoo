@@ -6,7 +6,7 @@ defaults:
 
 model:
   feature_dim: ${dataloaders.observed_dim}
-#   t_eps: 0.05
+  t_eps: 0.05
 
 dataloaders:
   time_sampling: logit_normal
