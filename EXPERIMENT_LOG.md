@@ -548,3 +548,85 @@ Observed metrics:
 Notes:
 - Run completed end-to-end (train, eval, checkpoint save).
 - This was a plumbing/shape smoke test only, not a quality benchmark.
+
+---
+
+## 2026-02-15: JiT Paper Toy Example (Projected Spiral)
+
+**Goal:** Replicate Section 3.3 / Figure 2 of the JiT paper (arXiv:2511.13720).
+Compare x-prediction vs v-prediction on a projected spiral dataset at various ambient dimensions D.
+
+**Setup:**
+- Target: 1D spiral embedded in 2D, projected to D dimensions via column-orthogonal P ∈ ℝ^(D×2)
+- Model: 5-layer ReLU MLP, 256 hidden dim
+- Training: 50 epochs, lr=1e-3, batch_size=256
+- X-pred uses logit-normal time sampling (mean=0.0, std=1.0)
+- V-pred uses uniform time sampling
+
+### D=2 Results
+
+**Status:** COMPLETED
+
+| Model | Final Loss | Energy Distance | Checkpoint |
+|-------|-----------|----------------|------------|
+| V-pred | 0.588136 | **0.001991** | `outputs/ckpts/mlp/archive/jit_v_d2_epoch_0050.pt` |
+| X-pred | 0.590157 | **0.011431** | `outputs/ckpts/xpredmlp/archive/jit_x_d2_epoch_0050.pt` |
+
+**Visualization:** `outputs/vis/jit_toy_d2.png`
+
+**Observation:** At D=2, v-pred is ~5.7x better by energy distance. Both capture the spiral shape well; v-pred has tighter coverage of the full spiral.
+
+### D=16 Results
+
+**Status:** COMPLETED
+
+```bash
+uv run python launcher.py run_name=jit_v_d16 experiment=jit_toy_vpred dataloaders.observed_dim=16 epochs=50
+uv run python launcher.py run_name=jit_x_d16 experiment=jit_toy_xpred dataloaders.observed_dim=16 epochs=50
+```
+
+| Model | Final Loss | Energy Distance | Checkpoint |
+|-------|-----------|----------------|------------|
+| V-pred | 0.077918 | **0.152056** | `outputs/ckpts/mlp/archive/jit_v_d16_epoch_0050.pt` |
+| X-pred | 0.073963 | **0.109980** | `outputs/ckpts/xpredmlp/archive/jit_x_d16_epoch_0050.pt` |
+
+**Visualization:** `outputs/vis/jit_toy_d16.png`
+
+**Observation:** At D=16, x-pred outperforms v-pred (0.110 vs 0.152 energy distance). V-pred collapses toward the center and fails to reconstruct the outer spiral. X-pred generates a tighter but structurally more accurate spiral. This matches the JiT paper's key finding that x-prediction becomes advantageous in higher dimensions.
+
+### Summary
+
+| D | V-pred ED | X-pred ED | Winner |
+|---|-----------|-----------|--------|
+| 2 | 0.001991 | 0.011431 | V-pred (5.7x) |
+| 16 | 0.152056 | 0.109980 | X-pred (1.4x) |
+
+**Conclusion:** Reproduces the JiT paper's finding — v-prediction excels in low dimensions but x-prediction becomes competitive/better as ambient dimension increases. The crossover happens somewhere between D=2 and D=16.
+
+---
+
+## 2026-02-16: JiT Spiral projection-basis bug fix (D>2)
+
+**Status:** FIXED IN CODE
+
+**Issue:** For `observed_dim > 2`, `SpiralDataset` generated projection matrix `P` from the dataset `seed`.
+Because train/eval used different seeds (`69` vs `420`), train and eval had different projection bases.
+This made D>2 evaluation compare different manifolds.
+
+**Root Cause:**
+- Train split: `P_train` from `seed=69`
+- Eval split: `P_eval` from `seed=420`
+- Model trained on `P_train` but measured against data on `P_eval`
+
+**Fix implemented:**
+- Added `projection_seed` to `SpiralDataset`.
+- Added `dataloaders.projection_seed` to `configs/dataloaders/spiral.yaml` and pass it to both train/eval datasets.
+- Added eval guard in `scripts/eval_jit_toy.py` to fail fast when projection bases are inconsistent.
+
+**Impact:**
+- Previous D>2 JiT metrics/plots produced with mismatched projection bases are not valid for method ranking.
+- Re-runs with shared `projection_seed` are required for valid x-pred vs v-pred comparison.
+
+**RK4 Note (out of scope for this fix):**
+- Existing RK4 behavior with x-pred appears unstable/pathological and is intentionally not addressed in this patch.
+- JiT toy comparisons in this cycle should use Euler only.

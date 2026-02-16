@@ -37,6 +37,7 @@ class SpiralDataset(BaseDataset):
         noise_std: float = 0.02,
         source_std: float = 1.0,
         seed: int = 69,
+        projection_seed: int | None = None,
         time_sampling: str = "uniform",
         logit_mean: float = 0.0,
         logit_std: float = 1.0,
@@ -49,7 +50,15 @@ class SpiralDataset(BaseDataset):
         self._time_sampling = time_sampling
         self._logit_mean = logit_mean
         self._logit_std = logit_std
-        self._rng = torch.Generator().manual_seed(seed)
+        self._seed = int(seed)
+        self._projection_seed = (
+            self._seed if projection_seed is None else int(projection_seed)
+        )
+        self._rng = torch.Generator().manual_seed(self._seed)
+        if projection_seed is None:
+            projection_rng = self._rng
+        else:
+            projection_rng = torch.Generator().manual_seed(self._projection_seed)
 
         # Generate projection matrix P ∈ ℝ^(observed_dim, 2) via QR decomposition
         if self._observed_dim < 2:
@@ -57,7 +66,7 @@ class SpiralDataset(BaseDataset):
         if self._observed_dim == 2:
             self._projection = torch.eye(2)
         else:
-            raw = torch.randn(self._observed_dim, 2, generator=self._rng)
+            raw = torch.randn(self._observed_dim, 2, generator=projection_rng)
             q, _ = torch.linalg.qr(raw)
             self._projection = q  # (D, 2), column-orthogonal
 
@@ -65,6 +74,10 @@ class SpiralDataset(BaseDataset):
     def projection(self) -> torch.Tensor:
         """The projection matrix P ∈ ℝ^(D, 2). Use P^T to project back to 2D."""
         return self._projection
+
+    @property
+    def projection_seed(self) -> int:
+        return self._projection_seed
 
     def __len__(self) -> int:
         return self._length

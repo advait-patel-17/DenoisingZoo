@@ -3,6 +3,7 @@ observed_dim: 2
 max_angle: 3.0
 noise_std: 0.02
 source_std: 1.0
+projection_seed: 69
 
 # Time sampling
 time_sampling: uniform
@@ -19,6 +20,7 @@ train:
     noise_std: ${dataloaders.noise_std}
     source_std: ${dataloaders.source_std}
     seed: 69
+    projection_seed: ${dataloaders.projection_seed}
     time_sampling: ${dataloaders.time_sampling}
     logit_mean: ${dataloaders.logit_mean}
     logit_std: ${dataloaders.logit_std}
@@ -37,6 +39,7 @@ eval:
     noise_std: ${dataloaders.noise_std}
     source_std: ${dataloaders.source_std}
     seed: 420
+    projection_seed: ${dataloaders.projection_seed}
     time_sampling: ${dataloaders.time_sampling}
     logit_mean: ${dataloaders.logit_mean}
     logit_std: ${dataloaders.logit_std}

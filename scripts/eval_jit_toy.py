@@ -12,7 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
+from typing import Any
 
 import torch
 import matplotlib
@@ -28,8 +28,68 @@ from solvers.euler_solver import EulerSolver  # noqa: E402
 from dataloaders.spiral_dataset import SpiralDataset  # noqa: E402
 
 
+def load_checkpoint_config(ckpt_path: str) -> Any:
+    ckpt_blob = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    return OmegaConf.create(ckpt_blob["config"])
+
+
+def resolve_projection_seed(dataset_cfg: Any) -> int:
+    projection_seed = OmegaConf.select(dataset_cfg, "projection_seed")
+    if projection_seed is not None:
+        return int(projection_seed)
+
+    seed = OmegaConf.select(dataset_cfg, "seed")
+    if seed is None:
+        raise ValueError("Spiral dataset config must define `seed`.")
+    return int(seed)
+
+
+def projection_basis_signature(cfg: Any) -> tuple[int, int, int]:
+    observed_dim = int(cfg.dataloaders.observed_dim)
+    train_projection_seed = resolve_projection_seed(cfg.dataloaders.train.dataset)
+    eval_projection_seed = resolve_projection_seed(cfg.dataloaders.eval.dataset)
+    return observed_dim, train_projection_seed, eval_projection_seed
+
+
+def validate_projection_compatibility(cfgs: dict[str, Any]) -> int:
+    observed_dim_ref: int | None = None
+    eval_projection_seed_ref: int | None = None
+
+    for name, cfg in cfgs.items():
+        observed_dim, train_projection_seed, eval_projection_seed = (
+            projection_basis_signature(cfg)
+        )
+        if observed_dim > 2 and train_projection_seed != eval_projection_seed:
+            raise ValueError(
+                f"{name} checkpoint has mismatched train/eval projection basis "
+                f"(train={train_projection_seed}, eval={eval_projection_seed}). "
+                "Set `dataloaders.projection_seed` so both splits share the same "
+                "projection matrix."
+            )
+
+        if observed_dim_ref is None:
+            observed_dim_ref = observed_dim
+        elif observed_dim != observed_dim_ref:
+            raise ValueError(
+                "Cannot compare checkpoints with different observed_dim values: "
+                f"{observed_dim_ref} vs {observed_dim}."
+            )
+
+        if observed_dim > 2:
+            if eval_projection_seed_ref is None:
+                eval_projection_seed_ref = eval_projection_seed
+            elif eval_projection_seed != eval_projection_seed_ref:
+                raise ValueError(
+                    "Cannot compare checkpoints with different projection bases: "
+                    f"{eval_projection_seed_ref} vs {eval_projection_seed}."
+                )
+
+    return observed_dim_ref if observed_dim_ref is not None else 0
+
+
 def generate_samples(
     ckpt_path: str,
+    cfg: Any,
     device: torch.device,
     num_samples: int,
     solver_steps: int,
@@ -37,9 +97,7 @@ def generate_samples(
     """Generate samples and return (y_pred_2d, y_true_2d, projection_matrix)."""
     model = build_model_from_ckpt(ckpt_path, device)
 
-    # Rebuild eval dataset from checkpoint config to get same P
-    ckpt_blob = torch.load(ckpt_path, map_location="cpu", weights_only=False)
-    cfg = OmegaConf.create(ckpt_blob["config"])
+    # Rebuild eval dataset from checkpoint config to get same projection basis
     eval_ds: SpiralDataset = instantiate(cfg.dataloaders.eval.dataset)
     projection = eval_ds.projection.to(device)  # (D, 2)
 
@@ -47,7 +105,6 @@ def generate_samples(
 
     # Generate source noise and true targets
     all_y_pred = []
-    all_y_true = []
     collected = 0
     while collected < num_samples:
         batch_size = min(1024, num_samples - collected)
@@ -127,22 +184,32 @@ def main() -> None:
 
     device = get_device()
     results: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
+    ckpt_cfgs: dict[str, object] = {}
+
+    for name, ckpt in [("v-prediction", args.vpred), ("x-prediction", args.xpred)]:
+        if ckpt is None:
+            continue
+        ckpt_cfgs[name] = load_checkpoint_config(ckpt)
+
+    if not ckpt_cfgs:
+        print("No checkpoints provided. Use --vpred and/or --xpred.")
+        return
+
+    observed_dim = validate_projection_compatibility(ckpt_cfgs)
 
     for name, ckpt in [("v-prediction", args.vpred), ("x-prediction", args.xpred)]:
         if ckpt is None:
             continue
         print(f"Generating samples for {name} from {ckpt}...")
-        y_pred, y_true, _ = generate_samples(ckpt, device, args.num_samples, args.solver_steps)
+        y_pred, y_true, _ = generate_samples(
+            ckpt,
+            ckpt_cfgs[name],
+            device,
+            args.num_samples,
+            args.solver_steps,
+        )
         results[name] = (y_pred, y_true)
 
-    if not results:
-        print("No checkpoints provided. Use --vpred and/or --xpred.")
-        return
-
-    # Extract observed_dim from first checkpoint for title
-    first_ckpt = args.vpred or args.xpred
-    blob = torch.load(first_ckpt, map_location="cpu", weights_only=False)
-    observed_dim = OmegaConf.create(blob["config"]).dataloaders.observed_dim
     plot_comparison(results, args.out, title=f"JiT Toy Example (D={observed_dim})")
 
 

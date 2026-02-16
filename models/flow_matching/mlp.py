@@ -51,6 +51,24 @@ class XPredMLP(MLP):
         v = (x_hat - z_t) / (1 - t)
     """
 
+    def __init__(
+        self,
+        feature_dim: int,
+        hidden_dim: int = 256,
+        time_channels: int = TIME_CHANNELS_REQUIRED,
+        num_layers: int = 2,
+        t_eps: float = 1e-5,
+    ) -> None:
+        super().__init__(
+            feature_dim=feature_dim,
+            hidden_dim=hidden_dim,
+            time_channels=time_channels,
+            num_layers=num_layers,
+        )
+        self._t_eps = float(t_eps)
+        if self._t_eps <= 0:
+            raise ValueError("t_eps must be > 0.")
+
     def forward(self, unified_input: torch.Tensor) -> torch.Tensor:
         if unified_input.dim() != 2:
             raise ValueError(
@@ -63,4 +81,4 @@ class XPredMLP(MLP):
         )
         z_t = ununified.x
         t = ununified.t[:, 0:1]
-        return (x_pred - z_t) / (1 - t).clamp_min(1e-5)
+        return (x_pred - z_t) / (1 - t).clamp_min(self._t_eps)
